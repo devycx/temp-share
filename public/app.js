@@ -122,9 +122,9 @@ drop.addEventListener('click', () => $('file').click());
 
 /* ------------------------------ 上传 ------------------------------ */
 
-function addResultRow(name, url, detail) {
+function addResultRow(name, url) {
   const item = document.createElement('div');
-  item.className = 'result-item';
+  item.className = 'dialog-link';
 
   const row = document.createElement('div');
   row.className = 'link-row';
@@ -139,15 +139,15 @@ function addResultRow(name, url, detail) {
 
   if (name) {
     const label = document.createElement('div');
-    label.className = 'hint';
+    label.className = 'dialog-name';
     label.textContent = name;
     item.appendChild(label);
   }
   item.appendChild(row);
-  $('resultList').appendChild(item);
+  $('dialogList').appendChild(item);
 }
 
-$('resultList').addEventListener('click', async (e) => {
+$('dialogList').addEventListener('click', async (e) => {
   const button = e.target.closest('button[data-copy]');
   if (!button) return;
   try {
@@ -160,6 +160,11 @@ $('resultList').addEventListener('click', async (e) => {
     button.textContent = '已复制';
   }
   setTimeout(() => { button.textContent = '复制'; }, 1800);
+});
+
+$('dialogClose').addEventListener('click', () => $('resultDialog').close());
+$('resultDialog').addEventListener('click', (e) => {
+  if (e.target === $('resultDialog')) $('resultDialog').close();
 });
 
 async function uploadOne(file, signal) {
@@ -208,10 +213,7 @@ async function uploadOne(file, signal) {
   const finished = await finishRes.json().catch(() => ({}));
   if (!finishRes.ok) throw new Error(finished.error || '完成上传失败');
 
-  const expiryText = formatTime(Date.now() + Number($('expiry').value) * 1000);
-  const viewText = $('views').value === '0' ? '不限次数' : `最多 ${$('views').value} 次`;
-  addResultRow(file.name, new URL(`/s/${init.id}`, location.href).href,
-    `${formatSize(file.size)} · 有效期至 ${expiryText} · ${viewText} · ${$('password').value ? '有密码' : '无密码'}`);
+  addResultRow(file.name, new URL(`/s/${init.id}`, location.href).href);
 }
 
 $('uploadBtn').addEventListener('click', async () => {
@@ -228,8 +230,7 @@ $('uploadBtn').addEventListener('click', async () => {
   abortController = new AbortController();
   const btn = $('uploadBtn');
   btn.textContent = '取消上传';
-  $('result').hidden = true;
-  $('resultList').innerHTML = '';
+  $('dialogList').innerHTML = '';
   $('progress').hidden = false;
   $('bar').style.transform = 'scaleX(0)';
 
@@ -238,8 +239,8 @@ $('uploadBtn').addEventListener('click', async () => {
       setStatus(`正在上传第 ${i + 1} / ${selectedFiles.length} 个文件…`);
       await uploadOne(selectedFiles[i], abortController.signal);
     }
-    $('result').hidden = false;
-    setStatus(`全部 ${selectedFiles.length} 个文件上传完成`);
+    $('resultDialog').showModal();
+    setStatus('');
     loadQuota();
   } catch (error) {
     setStatus(error.name === 'AbortError' ? '已取消上传' : (error.message || '上传失败'), true);

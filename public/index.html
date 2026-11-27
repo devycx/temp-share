@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="临时文件分享，到期自动销毁。">
   <title>瞬传 · 临时文件分享</title>
@@ -25,6 +25,8 @@
         <input type="file" id="file" multiple hidden>
       </div>
       <div class="file-info" id="fileInfo" hidden></div>
+      <div class="progress" id="progress" hidden><div class="bar" id="bar"></div></div>
+      <p class="status" id="uploadStatus" aria-live="polite"></p>
 
       <div class="grid">
         <label>有效期
@@ -49,12 +51,6 @@
       </label>
 
       <button class="primary" id="uploadBtn">生成分享链接</button>
-      <div class="progress" id="progress" hidden><div class="bar" id="bar"></div></div>
-      <p class="status" id="uploadStatus" aria-live="polite"></p>
-
-      <div class="result" id="result" hidden>
-        <div id="resultList"></div>
-      </div>
     </section>
 
     <section id="panel-fetch" class="panel">
@@ -72,6 +68,11 @@
       </div>
     </section>
   </main>
+
+  <dialog id="resultDialog" class="result-dialog" aria-label="分享链接">
+    <div id="dialogList"></div>
+    <button class="dialog-close" id="dialogClose">关闭</button>
+  </dialog>
 
   <script src="/app.js"></script>
 </body>
