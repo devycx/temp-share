@@ -1,0 +1,23 @@
+name = "temp-share-test"
+main = "src/worker.js"
+compatibility_date = "2026-11-20"
+
+[assets]
+directory = "./public/"
+binding = "ASSETS"
+
+[[kv_namespaces]]
+binding = "FILES"
+id = "00000000-0000-0000-0000-000000000001"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "temp-share-test"
+database_id = "00000000-0000-0000-0000-000000000002"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["0 * * * *"]
+
+[vars]
+ADMIN_TOKEN = "test-admin-token"

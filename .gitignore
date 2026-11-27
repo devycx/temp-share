@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+.dev.vars
+.tmp/
+design-review/
+before-desktop.png
+*.log
+.DS_Store

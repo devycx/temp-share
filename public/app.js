@@ -1,0 +1,316 @@
+const $ = (id) => document.getElementById(id);
+const CHUNK_SIZE = 4 * 1024 * 1024;
+const MAX_FILE_SIZE = 20 * 1024 * 1024;
+
+let selectedFiles = [];
+let currentMeta = null;
+let uploading = false;
+let abortController = null;
+
+function formatSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function formatTime(ms) {
+  return new Date(ms).toLocaleString('zh-CN', { hour12: false });
+}
+
+function setStatus(text, isError = false) {
+  const el = $('uploadStatus');
+  el.textContent = text;
+  el.classList.toggle('error', isError);
+}
+
+function setFetchStatus(text, isError = false) {
+  const el = $('fetchStatus');
+  el.textContent = text;
+  el.classList.toggle('error', isError);
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.tab === name);
+  });
+  document.querySelectorAll('.panel').forEach((p) => {
+    p.classList.toggle('active', p.id === `panel-${name}`);
+  });
+}
+
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+});
+
+/* ---------------------------- 用量展示 ---------------------------- */
+
+async function loadQuota() {
+  try {
+    const res = await fetch('/api/stats');
+    const data = await res.json();
+    if (!res.ok) return;
+    const percent = Math.min(100, (data.usedBytes / data.maxBytes) * 100);
+    $('quotaFill').style.transform = `scaleX(${percent / 100})`;
+    $('quotaText').textContent = `${formatSize(data.usedBytes)} / ${formatSize(data.maxBytes)} · ${data.activeShares} 个有效分享`;
+    $('quota').hidden = false;
+  } catch {
+    // 用量展示失败不影响核心功能
+  }
+}
+
+loadQuota();
+
+/* ---------------------------- 选择文件 ---------------------------- */
+
+function pickFiles(fileList) {
+  const incoming = Array.from(fileList || []);
+  if (!incoming.length) return;
+
+  const rejected = incoming.filter((f) => f.size > MAX_FILE_SIZE);
+  const accepted = incoming.filter((f) => f.size <= MAX_FILE_SIZE);
+  selectedFiles = accepted;
+
+  const lines = accepted.map((f) => `${f.name} · ${formatSize(f.size)}`);
+  if (rejected.length) {
+    lines.push(`${rejected.length} 个文件超过 20 MB，已跳过`);
+  }
+  $('fileInfo').hidden = false;
+  $('fileInfo').innerHTML = '';
+  lines.forEach((line) => {
+    const div = document.createElement('div');
+    div.textContent = line;
+    $('fileInfo').appendChild(div);
+  });
+  setStatus(rejected.length ? '部分文件超过 20 MB，已跳过' : '', rejected.length > 0);
+}
+
+$('file').addEventListener('change', (e) => pickFiles(e.target.files));
+
+const drop = $('drop');
+['dragenter', 'dragover'].forEach((type) => {
+  drop.addEventListener(type, (e) => {
+    e.preventDefault();
+    drop.classList.add('over');
+  });
+});
+['dragleave', 'drop'].forEach((type) => {
+  drop.addEventListener(type, (e) => {
+    e.preventDefault();
+    drop.classList.remove('over');
+  });
+});
+drop.addEventListener('drop', (e) => pickFiles(e.dataTransfer.files));
+
+/* ------------------------------ 上传 ------------------------------ */
+
+function addResultRow(name, url, detail) {
+  const item = document.createElement('div');
+  item.className = 'result-item';
+
+  const row = document.createElement('div');
+  row.className = 'link-row';
+  const input = document.createElement('input');
+  input.readOnly = true;
+  input.value = url;
+  const copy = document.createElement('button');
+  copy.textContent = '复制';
+  copy.dataset.copy = url;
+  row.appendChild(input);
+  row.appendChild(copy);
+
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  hint.textContent = `${name} · ${detail}`;
+
+  item.appendChild(row);
+  item.appendChild(hint);
+  $('resultList').appendChild(item);
+}
+
+$('resultList').addEventListener('click', async (e) => {
+  const button = e.target.closest('button[data-copy]');
+  if (!button) return;
+  try {
+    await navigator.clipboard.writeText(button.dataset.copy);
+    button.textContent = '已复制';
+  } catch {
+    const input = button.parentElement.querySelector('input');
+    input.select();
+    document.execCommand('copy');
+    button.textContent = '已复制';
+  }
+  setTimeout(() => { button.textContent = '复制'; }, 1800);
+});
+
+async function uploadOne(file, signal) {
+  const parts = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
+  setStatus(`[${file.name}] 正在创建分享…`);
+
+  const initRes = await fetch('/api/share/init', {
+    method: 'POST',
+    signal,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      name: file.name,
+      mime: file.type || 'application/octet-stream',
+      size: file.size,
+      parts,
+      expiresIn: Number($('expiry').value),
+      maxViews: Number($('views').value),
+      password: $('password').value,
+    }),
+  });
+  const init = await initRes.json().catch(() => ({}));
+  if (!initRes.ok) throw new Error(init.error || '创建分享失败');
+
+  for (let i = 0; i < parts; i++) {
+    const slice = file.slice(i * CHUNK_SIZE, Math.min((i + 1) * CHUNK_SIZE, file.size));
+    const res = await fetch(`/api/share/${init.id}/part/${i}`, {
+      method: 'PUT',
+      signal,
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-upload-token': init.token,
+      },
+      body: slice,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `第 ${i + 1} 片上传失败`);
+    $('bar').style.transform = `scaleX(${(i + 1) / parts})`;
+    setStatus(`[${file.name}] 正在上传 ${i + 1} / ${parts} 片…`);
+  }
+
+  const finishRes = await fetch(`/api/share/${init.id}/finish`, {
+    method: 'POST',
+    signal,
+    headers: { 'x-upload-token': init.token },
+  });
+  const finished = await finishRes.json().catch(() => ({}));
+  if (!finishRes.ok) throw new Error(finished.error || '完成上传失败');
+
+  const expiryText = formatTime(Date.now() + Number($('expiry').value) * 1000);
+  const viewText = $('views').value === '0' ? '不限次数' : `最多 ${$('views').value} 次`;
+  addResultRow(file.name, new URL(`/s/${init.id}`, location.href).href,
+    `${formatSize(file.size)} · 有效期至 ${expiryText} · ${viewText} · ${$('password').value ? '有密码' : '无密码'}`);
+}
+
+$('uploadBtn').addEventListener('click', async () => {
+  if (uploading) {
+    abortController?.abort();
+    return;
+  }
+  if (!selectedFiles.length) {
+    setStatus('请先选择文件', true);
+    return;
+  }
+
+  uploading = true;
+  abortController = new AbortController();
+  const btn = $('uploadBtn');
+  btn.textContent = '取消上传';
+  $('result').hidden = true;
+  $('resultList').innerHTML = '';
+  $('progress').hidden = false;
+  $('bar').style.transform = 'scaleX(0)';
+
+  try {
+    for (let i = 0; i < selectedFiles.length; i++) {
+      setStatus(`正在上传第 ${i + 1} / ${selectedFiles.length} 个文件…`);
+      await uploadOne(selectedFiles[i], abortController.signal);
+    }
+    $('result').hidden = false;
+    setStatus(`全部 ${selectedFiles.length} 个文件上传完成`);
+    loadQuota();
+  } catch (error) {
+    setStatus(error.name === 'AbortError' ? '已取消上传' : (error.message || '上传失败'), true);
+  } finally {
+    uploading = false;
+    abortController = null;
+    btn.textContent = '生成分享链接';
+  }
+});
+
+/* ------------------------------ 提取 ------------------------------ */
+
+$('queryBtn').addEventListener('click', queryShare);
+$('code').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') queryShare();
+});
+
+async function queryShare() {
+  const code = $('code').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) {
+    setFetchStatus('请输入 6 位分享码', true);
+    return;
+  }
+  setFetchStatus('正在查询…');
+  $('meta').hidden = true;
+  currentMeta = null;
+  try {
+    const res = await fetch(`/api/meta/${code}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setFetchStatus(data.error || '查询失败', true);
+      return;
+    }
+    currentMeta = { ...data, code };
+    $('metaName').textContent = data.name;
+    const bits = [
+      formatSize(data.size),
+      data.mime,
+      `有效期至 ${formatTime(data.expiresAt)}`,
+    ];
+    if (data.viewsLeft !== null) bits.push(`剩余 ${data.viewsLeft} 次`);
+    $('metaLine').textContent = bits.join(' · ');
+    $('pwBox').hidden = !data.needPassword;
+    $('fetchPassword').value = '';
+    $('meta').hidden = false;
+    setFetchStatus('');
+  } catch (error) {
+    setFetchStatus(error.message || '查询失败', true);
+  }
+}
+
+$('downloadBtn').addEventListener('click', async () => {
+  if (!currentMeta) {
+    setFetchStatus('请先查询分享码', true);
+    return;
+  }
+  const btn = $('downloadBtn');
+  btn.disabled = true;
+  try {
+    const res = await fetch(`/api/download/${currentMeta.code}`, {
+      headers: { 'x-password': $('fetchPassword').value },
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || '下载失败');
+    }
+    const blob = await res.blob();
+    const disposition = res.headers.get('content-disposition') || '';
+    const match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+    const filename = match ? decodeURIComponent(match[1]) : currentMeta.name;
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 10000);
+    setFetchStatus('已开始下载');
+  } catch (error) {
+    setFetchStatus(error.message || '下载失败', true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* -------------------------- 短链自动填码 -------------------------- */
+
+const sharedCode = new URLSearchParams(location.search).get('s');
+if (sharedCode && /^[A-Z0-9]{6}$/i.test(sharedCode)) {
+  switchTab('fetch');
+  $('code').value = sharedCode.toUpperCase();
+  queryShare();
+}

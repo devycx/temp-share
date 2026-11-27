@@ -1,0 +1,24 @@
+name = "temp-share"
+main = "src/worker.js"
+compatibility_date = "2026-11-20"
+
+# 静态前端。静态资源请求在免费版无限量、不消耗 Worker 请求额度。
+[assets]
+directory = "./public/"
+binding = "ASSETS"
+
+# 文件分片存 KV。免费版 1GB / 1000 次写+删每天，超额只会报错，不会产生费用。
+[[kv_namespaces]]
+binding = "FILES"
+id = "7b8e840aa71c4a6887563dd14216a06a"
+
+# 元数据存 D1。免费版 5GB / 500 万行读 / 10 万行写每天。
+[[d1_databases]]
+binding = "DB"
+database_name = "temp-share"
+database_id = "277615ae-c585-4a66-a5b4-73a417cefc50"
+migrations_dir = "migrations"
+
+# 每小时清理过期分享。Cron Trigger 在免费版可用。
+[triggers]
+crons = ["0 * * * *"]

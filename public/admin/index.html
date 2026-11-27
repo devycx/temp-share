@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>瞬传 · 管理后台</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="wide">
+  <header class="top">
+    <a class="back" href="/">‹ 返回首页</a>
+  </header>
+
+  <main>
+    <h1 class="headline">管理后台</h1>
+
+    <div id="loginBox">
+      <label class="field">管理令牌
+        <input type="password" id="token" placeholder="输入 ADMIN_TOKEN" autocomplete="off">
+      </label>
+      <button class="primary" id="loginBtn">进入后台</button>
+      <p class="status" id="loginStatus" aria-live="polite"></p>
+    </div>
+
+    <div id="dashboard" hidden>
+      <div class="stat-strip">
+        <div class="stat-cell"><div class="num" id="statShares">—</div><div class="label">有效分享</div></div>
+        <div class="stat-cell"><div class="num" id="statSize">—</div><div class="label">已用空间</div></div>
+        <div class="stat-cell"><div class="num" id="statOps">—</div><div class="label">今日 KV 操作</div></div>
+        <div class="stat-cell"><div class="num" id="statQuota">—</div><div class="label">空间上限</div></div>
+      </div>
+
+      <div class="quota">
+        <div class="quota-track"><div class="quota-fill" id="statBar"></div></div>
+        <span id="statQuotaText"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>分享码</th><th>文件</th><th>大小</th><th>到期</th><th>下载</th><th>状态</th><th>操作</th></tr>
+          </thead>
+          <tbody id="shareRows"></tbody>
+        </table>
+      </div>
+      <p class="status" id="adminStatus" aria-live="polite"></p>
+
+      <div class="editor" id="editor" hidden>
+        <div class="result-title" id="editorTitle"></div>
+        <div class="grid">
+          <label>有效期
+            <select id="editExpiry">
+              <option value="3600">1 小时</option>
+              <option value="86400">24 小时</option>
+              <option value="604800">7 天</option>
+            </select>
+          </label>
+          <label>可下载次数
+            <select id="editViews">
+              <option value="0">不限</option>
+              <option value="1">1 次（阅后即焚）</option>
+              <option value="5">5 次</option>
+              <option value="10">10 次</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">新密码（留空表示不修改）
+          <input type="text" id="editPassword" maxlength="128" autocomplete="off">
+        </label>
+        <label class="check"><input type="checkbox" id="clearPassword"> 清除密码</label>
+        <div class="row-actions">
+          <button class="primary" id="saveBtn">保存修改</button>
+          <button id="cancelBtn">取消</button>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script src="/admin/app.js"></script>
+</body>
+</html>

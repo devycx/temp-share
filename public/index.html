@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="临时文件分享，到期自动销毁。">
+  <title>瞬传 · 临时文件分享</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <h1 class="headline">瞬传</h1>
+    <p class="subhead">临时文件分享</p>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="upload" role="tab">上传分享</button>
+      <button class="tab" data-tab="fetch" role="tab">提取文件</button>
+    </div>
+
+    <section id="panel-upload" class="panel active">
+      <div class="drop" id="drop">
+        <div class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m6.5 8.5 5.5-5.5 5.5 5.5"/><path d="M4 21h16"/></svg></div>
+        <p class="drop-lead">拖入文件，或 <label class="inline-link">点击选择<input type="file" id="file" multiple hidden></label></p>
+        <p class="hint">单文件最大 20 MB</p>
+      </div>
+      <div class="file-info" id="fileInfo" hidden></div>
+
+      <div class="quota" id="quota" hidden>
+        <div class="quota-track"><div class="quota-fill" id="quotaFill"></div></div>
+        <span id="quotaText"></span>
+      </div>
+
+      <div class="grid">
+        <label>有效期
+          <select id="expiry">
+            <option value="3600">1 小时</option>
+            <option value="86400" selected>24 小时</option>
+            <option value="604800">7 天</option>
+          </select>
+        </label>
+        <label>可下载次数
+          <select id="views">
+            <option value="0" selected>不限</option>
+            <option value="1">1 次（阅后即焚）</option>
+            <option value="5">5 次</option>
+            <option value="10">10 次</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field">访问密码
+        <input type="text" id="password" maxlength="128" placeholder="留空则无需密码" autocomplete="off">
+      </label>
+
+      <button class="primary" id="uploadBtn">生成分享链接</button>
+      <div class="progress" id="progress" hidden><div class="bar" id="bar"></div></div>
+      <p class="status" id="uploadStatus" aria-live="polite"></p>
+
+      <div class="result" id="result" hidden>
+        <div class="result-title">分享链接</div>
+        <div id="resultList"></div>
+      </div>
+    </section>
+
+    <section id="panel-fetch" class="panel">
+      <div class="code-row">
+        <input id="code" maxlength="6" placeholder="分享码" autocomplete="off" spellcheck="false">
+        <button id="queryBtn">查询</button>
+      </div>
+      <p class="status" id="fetchStatus" aria-live="polite"></p>
+      <div class="meta" id="meta" hidden>
+        <div class="meta-name" id="metaName"></div>
+        <div class="meta-line" id="metaLine"></div>
+        <div class="field" id="pwBox" hidden>
+          <input type="password" id="fetchPassword" placeholder="输入访问密码">
+        </div>
+        <button class="primary" id="downloadBtn">下载文件</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a href="/admin/">管理后台</a>
+  </footer>
+  <script src="/app.js"></script>
+</body>
+</html>
