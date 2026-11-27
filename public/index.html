@@ -13,7 +13,6 @@
 <body>
   <main>
     <h1 class="headline">瞬传</h1>
-    <p class="subhead">临时文件分享</p>
 
     <div class="tabs" role="tablist">
       <button class="tab active" data-tab="upload" role="tab">上传分享</button>
@@ -23,15 +22,9 @@
     <section id="panel-upload" class="panel active">
       <div class="drop" id="drop">
         <div class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m6.5 8.5 5.5-5.5 5.5 5.5"/><path d="M4 21h16"/></svg></div>
-        <p class="drop-lead">拖入文件，或 <label class="inline-link">点击选择<input type="file" id="file" multiple hidden></label></p>
-        <p class="hint">单文件最大 20 MB</p>
+        <input type="file" id="file" multiple hidden>
       </div>
       <div class="file-info" id="fileInfo" hidden></div>
-
-      <div class="quota" id="quota" hidden>
-        <div class="quota-track"><div class="quota-fill" id="quotaFill"></div></div>
-        <span id="quotaText"></span>
-      </div>
 
       <div class="grid">
         <label>有效期
@@ -52,7 +45,7 @@
       </div>
 
       <label class="field">访问密码
-        <input type="text" id="password" maxlength="128" placeholder="留空则无需密码" autocomplete="off">
+        <input type="text" id="password" maxlength="128" autocomplete="off">
       </label>
 
       <button class="primary" id="uploadBtn">生成分享链接</button>
@@ -60,7 +53,6 @@
       <p class="status" id="uploadStatus" aria-live="polite"></p>
 
       <div class="result" id="result" hidden>
-        <div class="result-title">分享链接</div>
         <div id="resultList"></div>
       </div>
     </section>
@@ -73,7 +65,6 @@
       <p class="status" id="fetchStatus" aria-live="polite"></p>
       <div class="meta" id="meta" hidden>
         <div class="meta-name" id="metaName"></div>
-        <div class="meta-line" id="metaLine"></div>
         <div class="field" id="pwBox" hidden>
           <input type="password" id="fetchPassword" placeholder="输入访问密码">
         </div>

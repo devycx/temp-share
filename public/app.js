@@ -45,6 +45,7 @@ document.querySelectorAll('.tab').forEach((tab) => {
 /* ---------------------------- 用量展示 ---------------------------- */
 
 async function loadQuota() {
+  if (!$('quota') || !$('quotaFill') || !$('quotaText')) return;
   try {
     const res = await fetch('/api/stats');
     const data = await res.json();
@@ -100,6 +101,7 @@ const drop = $('drop');
   });
 });
 drop.addEventListener('drop', (e) => pickFiles(e.dataTransfer.files));
+drop.addEventListener('click', () => $('file').click());
 
 /* ------------------------------ 上传 ------------------------------ */
 
@@ -118,12 +120,13 @@ function addResultRow(name, url, detail) {
   row.appendChild(input);
   row.appendChild(copy);
 
-  const hint = document.createElement('p');
-  hint.className = 'hint';
-  hint.textContent = `${name} · ${detail}`;
-
+  if (name) {
+    const label = document.createElement('div');
+    label.className = 'hint';
+    label.textContent = name;
+    item.appendChild(label);
+  }
   item.appendChild(row);
-  item.appendChild(hint);
   $('resultList').appendChild(item);
 }
 
@@ -255,13 +258,7 @@ async function queryShare() {
     }
     currentMeta = { ...data, code };
     $('metaName').textContent = data.name;
-    const bits = [
-      formatSize(data.size),
-      data.mime,
-      `有效期至 ${formatTime(data.expiresAt)}`,
-    ];
-    if (data.viewsLeft !== null) bits.push(`剩余 ${data.viewsLeft} 次`);
-    $('metaLine').textContent = bits.join(' · ');
+    // 去掉自解释：提取页只保留文件名与操作按钮
     $('pwBox').hidden = !data.needPassword;
     $('fetchPassword').value = '';
     $('meta').hidden = false;
