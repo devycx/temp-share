@@ -42,24 +42,40 @@ document.querySelectorAll('.tab').forEach((tab) => {
   tab.addEventListener('click', () => switchTab(tab.dataset.tab));
 });
 
-/* ---------------------------- 用量展示 ---------------------------- */
+/* -------------------------- 用量静默检查 -------------------------- */
 
-async function loadQuota() {
-  if (!$('quota') || !$('quotaFill') || !$('quotaText')) return;
+let usageCache = null;
+let usageFetchedAt = 0;
+
+async function getUsage() {
+  if (usageCache && Date.now() - usageFetchedAt < 60_000) return usageCache;
   try {
     const res = await fetch('/api/stats');
+    if (!res.ok) return null;
     const data = await res.json();
-    if (!res.ok) return;
-    const percent = Math.min(100, (data.usedBytes / data.maxBytes) * 100);
-    $('quotaFill').style.transform = `scaleX(${percent / 100})`;
-    $('quotaText').textContent = `${formatSize(data.usedBytes)} / ${formatSize(data.maxBytes)} · ${data.activeShares} 个有效分享`;
-    $('quota').hidden = false;
+    usageCache = data;
+    usageFetchedAt = Date.now();
+    return data;
   } catch {
-    // 用量展示失败不影响核心功能
+    return null;
   }
 }
 
-loadQuota();
+// 上传完成后让缓存失效；不恢复配额条，只用于下次拖入时的容量判断
+async function loadQuota() {
+  usageCache = null;
+  usageFetchedAt = 0;
+}
+
+async function checkCapacity() {
+  const usage = await getUsage();
+  if (!usage) return;
+  const incomingSize = selectedFiles.reduce((sum, f) => sum + f.size, 0);
+  if (Number.isFinite(usage.usedBytes) && Number.isFinite(usage.maxBytes)
+      && usage.usedBytes + incomingSize > usage.maxBytes) {
+    setStatus('空间不足，请稍后再试', true);
+  }
+}
 
 /* ---------------------------- 选择文件 ---------------------------- */
 
@@ -83,6 +99,7 @@ function pickFiles(fileList) {
     $('fileInfo').appendChild(div);
   });
   setStatus(rejected.length ? '部分文件超过 20 MB，已跳过' : '', rejected.length > 0);
+  checkCapacity();
 }
 
 $('file').addEventListener('change', (e) => pickFiles(e.target.files));
