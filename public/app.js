@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id);
 const CHUNK_SIZE = 4 * 1024 * 1024;
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
+const UPLOAD_KEY_STORE = 'ts-upload-key';
+const UPLOAD_KEY_INVALID = '上传口令不正确';
 
 let selectedFiles = [];
 let currentMeta = null;
@@ -120,6 +122,31 @@ const drop = $('drop');
 drop.addEventListener('drop', (e) => pickFiles(e.dataTransfer.files));
 drop.addEventListener('click', () => $('file').click());
 
+/* ---------------------------- 上传口令 ---------------------------- */
+
+// 首次创建成功后把口令存在浏览器里，下次自动回填；隐私模式下 localStorage 不可用则静默忽略。
+function savedUploadKey() {
+  try {
+    return localStorage.getItem(UPLOAD_KEY_STORE) || '';
+  } catch {
+    return '';
+  }
+}
+
+function rememberUploadKey(key) {
+  try {
+    localStorage.setItem(UPLOAD_KEY_STORE, key);
+  } catch { /* 无法保存时下次手动输入即可 */ }
+}
+
+function forgetUploadKey() {
+  try {
+    localStorage.removeItem(UPLOAD_KEY_STORE);
+  } catch { /* 本来就没存上 */ }
+}
+
+$('uploadKey').value = savedUploadKey();
+
 /* ------------------------------ 上传 ------------------------------ */
 
 function addResultRow(name, url) {
@@ -170,23 +197,33 @@ $('resultDialog').addEventListener('click', (e) => {
 async function uploadOne(file, signal) {
   const parts = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
   setStatus(`[${file.name}] 正在创建分享…`);
+  const uploadKey = $('uploadKey').value.trim();
 
   const initRes = await fetch('/api/share/init', {
     method: 'POST',
     signal,
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      'x-upload-key': uploadKey,
+    },
     body: JSON.stringify({
       name: file.name,
       mime: file.type || 'application/octet-stream',
       size: file.size,
       parts,
       expiresIn: Number($('expiry').value),
-      maxViews: Number($('views').value),
+      // 首页已下架「可下载次数」选项，固定按不限次数提交；服务端仍完整支持次数限制
+      maxViews: 0,
       password: $('password').value,
     }),
   });
   const init = await initRes.json().catch(() => ({}));
-  if (!initRes.ok) throw new Error(init.error || '创建分享失败');
+  if (!initRes.ok) {
+    // 口令不对：清掉本地记住的那个，避免一直拿错的去试
+    if (initRes.status === 403 && init.error === UPLOAD_KEY_INVALID) forgetUploadKey();
+    throw new Error(init.error || '创建分享失败');
+  }
+  rememberUploadKey(uploadKey);
 
   for (let i = 0; i < parts; i++) {
     const slice = file.slice(i * CHUNK_SIZE, Math.min((i + 1) * CHUNK_SIZE, file.size));
@@ -223,6 +260,11 @@ $('uploadBtn').addEventListener('click', async () => {
   }
   if (!selectedFiles.length) {
     setStatus('请先选择文件', true);
+    return;
+  }
+  if (!$('uploadKey').value.trim()) {
+    setStatus('请输入上传口令', true);
+    $('uploadKey').focus();
     return;
   }
 

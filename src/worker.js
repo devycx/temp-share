@@ -8,7 +8,9 @@ const CFG = {
   chunkSize: 4 * 1024 * 1024,        // 4MiB，远低于 KV 单 value 25MB 上限
   maxFileSize: 20 * 1024 * 1024,     // 单文件 20MB
   maxTotalSize: 900 * 1024 * 1024,   // 总占用硬限 900MB，低于 KV 1GB 免费额度
-  kvOpsPerDay: 900,                  // 每天写+删硬限，低于 1000 免费额度
+  // 每天写+删硬限。平台给整个 Cloudflare 账户的免费额度是 1000 次/天，且要与博客等其他项目共用，
+  // 瞬传只占不到一半，留足余量给其他项目。
+  kvOpsPerDay: 450,
   cleanupBatch: 50,
   rateWindowMs: 60_000,
   rateInit: 10,                      // 每 IP 每分钟最多创建 10 个分享
@@ -59,6 +61,14 @@ function makeToken(length = 32) {
 async function sha256hex(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** 恒定时间比较两段文本：各自取 SHA-256 后逐字节异或，避免 === 在首个不同字节处提前返回。 */
+async function timingSafeEqual(a, b) {
+  const [ha, hb] = await Promise.all([sha256hex(a), sha256hex(b)]);
+  let diff = 0;
+  for (let i = 0; i < ha.length; i++) diff |= ha.charCodeAt(i) ^ hb.charCodeAt(i);
+  return diff === 0;
 }
 
 function clientIp(request) {
@@ -192,6 +202,17 @@ async function handleInit(request, env) {
     return fail('操作太频繁，请稍后再试', 429);
   }
 
+  // 上传口令：宁可拒绝，不可敞开。未配置 UPLOAD_KEY 时一律拒绝创建分享。
+  // 校验放在解析请求体、空间检查和读写次数预留之前，被拒绝的请求除限流计数外没有其他副作用。
+  const expectedKey = typeof env.UPLOAD_KEY === 'string' ? env.UPLOAD_KEY : '';
+  if (!expectedKey) {
+    console.error('未配置 UPLOAD_KEY，已拒绝创建分享。请执行 wrangler secret put UPLOAD_KEY 设置上传口令。');
+    return fail('上传功能未开放', 403);
+  }
+  if (!(await timingSafeEqual(request.headers.get('x-upload-key') || '', expectedKey))) {
+    return fail('上传口令不正确', 403);
+  }
+
   let body;
   try {
     body = await request.json();
@@ -220,8 +241,9 @@ async function handleInit(request, env) {
   if ((await activeTotalSize(env)) + size > CFG.maxTotalSize) {
     return fail('公共存储空间已满，请稍后再试', 503);
   }
-  // parts 次写入 + 1 次过期删除
-  if (!(await reserveKvOps(env, parts + 1))) {
+  // 每个分块写入 1 次、删除时再删 1 次（removeShare 按分块逐个删除），故预留 parts * 2：
+  // 20MB 文件 5 块预留 10 次，4MB 以内 1 块预留 2 次。
+  if (!(await reserveKvOps(env, parts * 2))) {
     return fail('今日上传额度已用完，请明天再试', 503);
   }
 

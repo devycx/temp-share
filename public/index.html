@@ -37,6 +37,10 @@
       <p class="status" id="uploadStatus" aria-live="polite"></p>
 
       <div class="grid">
+        <label>上传口令
+          <input type="password" id="uploadKey" maxlength="128" autocomplete="off" spellcheck="false" autocapitalize="off">
+          <span class="field-hint">只有站长和受邀的朋友知道，用来防止陌生人上传</span>
+        </label>
         <label>有效期
           <select id="expiry">
             <option value="3600">1 小时</option>
@@ -44,18 +48,11 @@
             <option value="604800">7 天</option>
           </select>
         </label>
-        <label>可下载次数
-          <select id="views">
-            <option value="0" selected>不限</option>
-            <option value="1">1 次（阅后即焚）</option>
-            <option value="5">5 次</option>
-            <option value="10">10 次</option>
-          </select>
-        </label>
       </div>
 
       <label class="field">访问密码
         <input type="text" id="password" maxlength="128" autocomplete="off">
+        <span class="field-hint">可选，给接收方用，留空则下载不需要密码</span>
       </label>
 
       <button class="primary" id="uploadBtn">生成分享链接</button>

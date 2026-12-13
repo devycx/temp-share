@@ -214,6 +214,8 @@ main .headline { margin-bottom: var(--sp-6); }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); margin-top: var(--sp-5); }
 .field { display: block; margin-top: var(--sp-4); }
 label { font-size: var(--fs-s); color: var(--ink); }
+/* 输入框下方的一句说明（上传口令 / 访问密码） */
+.field-hint { display: block; margin-top: var(--sp-1); font-size: var(--fs-xs); line-height: 1.5; color: var(--sub); }
 
 label > input, label > select, .field input, .code-row input, .link-row input {
   display: block;
@@ -371,6 +373,7 @@ body:not(.wide) .status { margin: 8px 0 0; min-height: 18px; font-size: 13px; fl
 body:not(.wide) .grid { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 body:not(.wide) .field { margin-top: 10px; }
 body:not(.wide) label { font-size: 13px; }
+body:not(.wide) .field-hint { margin-top: 4px; font-size: 12px; }
 body:not(.wide) label > input, body:not(.wide) label > select, body:not(.wide) .field input, body:not(.wide) .code-row input { min-height: 40px; margin-top: 6px; padding: 8px 12px; font-size: 15px; }
 body:not(.wide) button.primary { flex: 0 0 auto; margin-top: auto; min-height: 46px; padding: 10px 20px; }
 body:not(.wide) .code-row { flex-wrap: nowrap; }
@@ -386,6 +389,8 @@ body:not(.wide) .meta .primary { margin-top: 16px; }
   .headline { font-size: 40px; }
   .subhead { font-size: 17px; }
   .grid { grid-template-columns: 1fr; }
+  /* 首页（非 wide）的网格在手机上改为单列堆叠，上传口令的提示文字才放得下 */
+  body:not(.wide) .grid { grid-template-columns: 1fr; }
   .drop { padding: var(--sp-6) var(--sp-4); }
   .stat-strip { grid-template-columns: repeat(2, 1fr); }
   .stat-cell:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); }

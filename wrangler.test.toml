@@ -21,3 +21,4 @@ crons = ["0 * * * *"]
 
 [vars]
 ADMIN_TOKEN = "test-admin-token"
+UPLOAD_KEY = "test-upload-key"
