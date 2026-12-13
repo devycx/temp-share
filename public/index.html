@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <meta name="description" content="临时文件分享，到期自动销毁。">
   <title>瞬传 · 临时文件分享</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -12,7 +12,13 @@
 </head>
 <body>
   <main>
-    <h1 class="headline">瞬传</h1>
+    <header class="site-head">
+      <span class="brand">
+        <svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M4 8.5 14 14l10-5.5" stroke="#3f41a8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="6" width="22" height="16" rx="3" stroke="#3f41a8" stroke-width="1.8"/><path d="M14 14v8" stroke="#c9482f" stroke-width="1.8" stroke-linecap="round"/></svg>
+        瞬传
+      </span>
+      <span class="stamp">TMP · SHARE</span>
+    </header>
 
     <div class="tabs" role="tablist">
       <button class="tab active" data-tab="upload" role="tab">上传分享</button>
@@ -21,7 +27,9 @@
 
     <section id="panel-upload" class="panel active">
       <div class="drop" id="drop">
-        <div class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m6.5 8.5 5.5-5.5 5.5 5.5"/><path d="M4 21h16"/></svg></div>
+        <span class="drop-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none"><path d="M8 16h32v24a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V16Z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="m8 16 16 11 16-11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 27v16" stroke="#c9482f" stroke-width="2" stroke-linecap="round"/><path d="m19 35 5 5 5-5" stroke="#c9482f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
         <input type="file" id="file" multiple hidden>
       </div>
       <div class="file-info" id="fileInfo" hidden></div>

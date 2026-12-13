@@ -1,0 +1,47 @@
+/* 取件页：插画主题的静态呈现，功能由 share.js 注入 */
+
+body.share-page { height: auto; min-height: 100vh; overflow: auto; }
+body.share-page main {
+  display: block;
+  overflow: visible;
+  max-width: 640px;
+  padding: 24px 20px 56px;
+}
+body.share-page .site-head { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+body.share-page .headline { margin: 8px 0 4px; font-size: clamp(38px, 6vw, 52px); }
+body.share-page .subhead { margin: 0 0 24px; }
+body.share-page .brand { text-decoration: none; color: var(--ink); }
+
+.scene { width: 100%; max-width: 360px; margin: 8px auto 0; }
+.scene svg { width: 100%; height: auto; display: block; overflow: visible; }
+
+.parcel {
+  padding: clamp(20px, 4vw, 28px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-well);
+  box-shadow: 0 16px 36px rgba(32, 29, 46, .10);
+}
+.fname { font-size: clamp(18px, 3vw, 22px); font-weight: 650; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; color: var(--sub); font-size: 13px; }
+.facts b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.parcel .primary { margin-top: 22px; }
+.parcel .field { margin-top: 18px; color: var(--ink); font-size: 14px; }
+
+.foot {
+  margin: 20px 0 0;
+  color: var(--sub);
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.foot code { font-family: var(--font-mono); color: var(--indigo); }
+
+#errorBox.error { color: var(--danger); }
+
+@media (max-width: 520px) {
+  body.share-page main { width: calc(100% - 32px); padding: 20px 16px 48px; }
+  body.share-page .stamp { display: none; }
+  .scene { max-width: 280px; }
+  .parcel { border-radius: 16px; }
+}

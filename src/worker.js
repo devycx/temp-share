@@ -124,6 +124,61 @@ async function getActiveShare(env, id) {
   return row;
 }
 
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** 取件页服务端直出：首屏就有文件信息，不依赖 JS fetch 完成。 */
+async function renderSharePage(env, url, id) {
+  const asset = await env.ASSETS.fetch(new URL('/share.html', url.origin));
+  let html = await asset.text();
+  const row = await getActiveShare(env, id);
+
+  if (row) {
+    const size = Number(row.size) >= 1024 * 1024
+      ? `${(Number(row.size) / 1024 / 1024).toFixed(2)} MiB`
+      : `${Math.max(1, Math.round(Number(row.size) / 1024))} KB`;
+    const expiry = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric',
+      hour: '2-digit', minute: '2-digit', hour12: false,
+    }).format(new Date(Number(row.expires_at)));
+    const views = row.max_views
+      ? `${Math.max(0, Number(row.max_views) - Number(row.views))} 次`
+      : '';
+
+    html = html
+      .replace('TMP · SHARE', `TMP · ${id}`)
+      .replace('id="fileName">—<', `id="fileName">${escapeHtml(row.name)}<`)
+      .replace('id="fileSize">—<', `id="fileSize">${size}<`)
+      .replace('id="fileExpiry">—<', `id="fileExpiry">${escapeHtml(expiry)}<`)
+      .replace('<div class="parcel" id="parcel" hidden>', '<div class="parcel" id="parcel">')
+      .replace('<p class="foot" id="foot" hidden>', '<p class="foot" id="foot">')
+      .replace('<code id="directLink"></code>', `<code id="directLink">/d/${id}</code>`);
+    if (views) {
+      html = html.replace(
+        '<span id="viewsWrap" hidden>剩余 <b id="fileViews">—</b></span>',
+        `<span id="viewsWrap">剩余 <b id="fileViews">${escapeHtml(views)}</b></span>`);
+    }
+    if (row.pass_hash) {
+      html = html.replace('<label class="field" id="pwBox" hidden>', '<label class="field" id="pwBox">');
+    }
+  } else {
+    html = html
+      .replace('TMP · SHARE', `TMP · ${id}`)
+      .replace('id="fileName">—<', 'id="fileName">分享不存在或已过期<')
+      .replace('<div class="parcel" id="parcel" hidden>', '<div class="parcel" id="parcel">');
+  }
+
+  const headers = new Headers(asset.headers);
+  headers.set('content-type', 'text/html; charset=utf-8');
+  return new Response(html, { status: asset.status, headers });
+}
+
 function adminAuthorized(env, request) {
   const expected = env.ADMIN_TOKEN;
   if (!expected) return false;
@@ -257,46 +312,108 @@ async function handleDownload(env, id, request, url, ctx) {
     if (supplied !== row.pass_hash) return fail('密码错误', 403);
   }
 
+  const encodedName = encodeURIComponent(row.name.replace(/[\r\n"]/g, '_'));
+  const baseHeaders = {
+    'content-type': row.mime || 'application/octet-stream',
+    'content-disposition': `attachment; filename="${encodedName.replace(/%[0-9A-F]{2}/g, '_')}"; filename*=UTF-8''${encodedName}`,
+    'accept-ranges': 'bytes',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  };
+
+  // 解析 Range：断点续传 / 多线程下载的关键。手机下载器凭 206 + Content-Range 续传。
+  let range = null;
+  const rangeHeader = request.headers.get('range');
+  const badRange = () => new Response(null, {
+    status: 416,
+    headers: { ...baseHeaders, 'content-range': `bytes */${row.size}` },
+  });
+  if (rangeHeader) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+    if (!match || (match[1] === '' && match[2] === '')) return badRange();
+    let start;
+    let end;
+    if (match[1] === '') {
+      const suffix = Number(match[2]);
+      if (!Number.isInteger(suffix) || suffix <= 0 || suffix > row.size) return badRange();
+      start = row.size - suffix;
+      end = row.size - 1;
+    } else {
+      start = Number(match[1]);
+      end = match[2] === '' ? row.size - 1 : Number(match[2]);
+    }
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start > end || start >= row.size) return badRange();
+    end = Math.min(end, row.size - 1);
+    range = { start, end };
+  }
+
+  const length = range ? range.end - range.start + 1 : row.size;
+  const headers = { ...baseHeaders, 'content-length': String(length) };
+  if (range) headers['content-range'] = `bytes ${range.start}-${range.end}/${row.size}`;
+  const status = range ? 206 : 200;
+
+  // 手机浏览器「长按链接 → 下载」常先发 HEAD 探测文件，必须返回真实长度和文件名。
+  // HEAD 不计入下载次数。
+  if (request.method === 'HEAD') {
+    return new Response(null, { status, headers });
+  }
+
   const bump = await env.DB.prepare(
     'UPDATE shares SET views = views + 1 WHERE id = ? AND status = ? AND (max_views = 0 OR views < max_views)'
   ).bind(id, 'active').run();
   if ((bump.meta?.changes ?? 0) !== 1) return fail('下载次数已用完', 410);
-
-  let chunks;
-  try {
-    chunks = [];
-    for (let i = 0; i < row.parts; i++) {
-      const value = await env.FILES.get(`part:${id}:${i}`, 'arrayBuffer');
-      if (!value) return fail('文件数据不完整，请联系分享者重新上传', 500);
-      chunks.push(new Uint8Array(value));
-    }
-  } catch {
-    return fail('读取文件失败，请稍后重试', 500);
-  }
 
   const burned = row.max_views > 0 && row.views + 1 >= row.max_views;
   if (burned) {
     await env.DB.prepare("UPDATE shares SET status = 'done' WHERE id = ?").bind(id).run();
   }
 
-  const encodedName = encodeURIComponent(row.name.replace(/[\r\n"]/g, '_'));
-  const stream = new ReadableStream({
-    start(controller) {
-      for (const chunk of chunks) controller.enqueue(chunk);
-      controller.close();
-      if (burned) ctx.waitUntil(removeShare(env, row));
-    },
-  });
+  // Workers 会忽略手写的 Content-Length：只有 FixedLengthStream 才会让运行时
+  // 输出真实长度（手机据此显示进度，而不是 chunked 的“大小未知”）。
+  // 并行预取 8 个分片，降低串行 KV 等待；定长流保证写出的字节数精确匹配。
+  const firstPart = range ? Math.floor(range.start / CFG.chunkSize) : 0;
+  const lastPart = range ? Math.floor(range.end / CFG.chunkSize) : row.parts - 1;
+  const skip = range ? range.start % CFG.chunkSize : 0;
+  const keep = range ? (range.end % CFG.chunkSize) + 1 : CFG.chunkSize;
+  const PREFETCH = 8;
 
-  return new Response(stream, {
-    headers: {
-      'content-type': row.mime || 'application/octet-stream',
-      'content-length': String(row.size),
-      'content-disposition': `attachment; filename="download"; filename*=UTF-8''${encodedName}`,
-      'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff',
-    },
-  });
+  const { readable, writable } = new FixedLengthStream(length);
+  const writer = writable.getWriter();
+
+  ctx.waitUntil((async () => {
+    try {
+      let next = firstPart;
+      while (next <= lastPart) {
+        const pending = [];
+        for (let c = 0; c < PREFETCH && next <= lastPart; c++) {
+          const index = next++;
+          pending.push({
+            index,
+            data: env.FILES.get(`part:${id}:${index}`, 'arrayBuffer').then((value) => {
+              if (!value) throw new Error('文件数据不完整，请联系分享者重新上传');
+              return new Uint8Array(value);
+            }),
+          });
+        }
+        for (const item of pending) {
+          let data = await item.data;
+          if (range) {
+            const from = item.index === firstPart ? skip : 0;
+            const to = item.index === lastPart ? keep : data.byteLength;
+            data = data.subarray(from, to);
+          }
+          await writer.write(data);
+        }
+      }
+      await writer.close();
+      if (burned) await removeShare(env, row);
+    } catch (error) {
+      console.error('下载流失败', id, error);
+      try { await writer.abort(error); } catch { /* 流可能已关闭 */ }
+    }
+  })());
+
+  return new Response(readable, { status, headers });
 }
 
 /** 首页展示的公共用量，不泄露分享列表。 */
@@ -469,7 +586,7 @@ export default {
           return await handleMeta(env, match[1], request);
         }
         if ((match = path.match(/^\/api\/download\/([A-Z0-9]{6})$/)) &&
-            request.method === 'GET') {
+            (request.method === 'GET' || request.method === 'HEAD')) {
           return await handleDownload(env, match[1], request, url, ctx);
         }
         if (path === '/api/stats' && request.method === 'GET') {
@@ -485,9 +602,17 @@ export default {
       return Response.redirect(new URL('/admin/', url.origin).toString(), 302);
     }
 
+    // 手机「长按链接 → 下载」用的直链：/d/XXXXXX 直接 302 到文件接口。
+    const directLink = path.match(/^\/d\/([A-Z0-9]{6})\/?$/);
+    if (directLink) {
+      return Response.redirect(new URL(`/api/download/${directLink[1]}`, url.origin).toString(), 302);
+    }
+
     const shortLink = path.match(/^\/s\/([A-Z0-9]{6})\/?$/);
     if (shortLink) {
-      return Response.redirect(new URL(`/?s=${shortLink[1]}`, url.origin).toString(), 302);
+      // 服务端直出文件信息，首屏完整；保留地址 /s/XXXXXX。
+      // 不能 302 到 /share.html?code=…：Workers Assets 会把 .html 规范成 /share 并丢掉 query。
+      return await renderSharePage(env, url, shortLink[1]);
     }
 
     return env.ASSETS.fetch(request);

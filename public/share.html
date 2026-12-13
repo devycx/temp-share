@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>取件 · 瞬传</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/share.css">
+</head>
+<body class="share-page">
+  <main>
+    <header class="site-head">
+      <a class="brand" href="/" aria-label="瞬传首页">
+        <svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M4 8.5 14 14l10-5.5" stroke="#3f41a8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="6" width="22" height="16" rx="3" stroke="#3f41a8" stroke-width="1.8"/><path d="M14 14v8" stroke="#c9482f" stroke-width="1.8" stroke-linecap="round"/></svg>
+        瞬传
+      </a>
+      <span class="stamp" id="codeStamp">TMP · SHARE</span>
+    </header>
+
+    <div class="scene" aria-hidden="true">
+      <svg viewBox="0 0 240 180" fill="none">
+        <ellipse cx="122" cy="160" rx="82" ry="9" fill="#dfe2f2"/>
+        <path d="M42 86h160v66a6 6 0 0 1-6 6H48a6 6 0 0 1-6-6V86Z" fill="#fff" stroke="#3f41a8" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M42 86 120 42l78 44-78 44-78-44Z" fill="#fff3e2" stroke="#3f41a8" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="m42 86 78 44 78-44" stroke="#c9482f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M120 130v28" stroke="#3f41a8" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="m104 142 16 16 16-16" stroke="#c9482f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="34" cy="46" r="4" fill="#c9482f"/><circle cx="206" cy="34" r="5" fill="#3f41a8"/>
+        <path d="M24 126h-8m4-4v8M214 110h-8m4-4v8" stroke="#3f41a8" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <h1 class="headline">取件</h1>
+
+    <div class="parcel" id="parcel" hidden>
+      <div class="fname" id="fileName">—</div>
+      <div class="facts">
+        <span>大小 <b id="fileSize">—</b></span>
+        <span>到期 <b id="fileExpiry">—</b></span>
+        <span id="viewsWrap" hidden>剩余 <b id="fileViews">—</b></span>
+      </div>
+      <label class="field" id="pwBox" hidden>访问密码
+        <input type="password" id="pw" autocomplete="off" placeholder="输入分享密码">
+      </label>
+      <button class="primary" id="downloadBtn">取走文件</button>
+      <p class="status" id="status" aria-live="polite"></p>
+    </div>
+
+    <p class="status" id="errorBox" aria-live="polite"></p>
+    <p class="foot" id="foot" hidden>直链 <code id="directLink"></code></p>
+  </main>
+  <script src="/share.js"></script>
+</body>
+</html>
