@@ -6,7 +6,7 @@
 
 const CFG = {
   chunkSize: 4 * 1024 * 1024,        // 4MiB，远低于 KV 单 value 25MB 上限
-  maxFileSize: 20 * 1024 * 1024,     // 单文件 20MB
+  maxFileSize: 200 * 1024 * 1024,    // 单文件 200MB
   maxTotalSize: 900 * 1024 * 1024,   // 总占用硬限 900MB，低于 KV 1GB 免费额度
   // 每天写+删硬限。平台给整个 Cloudflare 账户的免费额度是 1000 次/天，且要与博客等其他项目共用，
   // 瞬传只占不到一半，留足余量给其他项目。
@@ -242,7 +242,7 @@ async function handleInit(request, env) {
     return fail('公共存储空间已满，请稍后再试', 503);
   }
   // 每个分块写入 1 次、删除时再删 1 次（removeShare 按分块逐个删除），故预留 parts * 2：
-  // 20MB 文件 5 块预留 10 次，4MB 以内 1 块预留 2 次。
+  // 200MB 文件 50 块预留 100 次，4MB 以内 1 块预留 2 次。
   if (!(await reserveKvOps(env, parts * 2))) {
     return fail('今日上传额度已用完，请明天再试', 503);
   }

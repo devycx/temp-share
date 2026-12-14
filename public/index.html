@@ -10,36 +10,36 @@
   <link rel="alternate icon" href="/favicon.ico" sizes="any">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="home">
   <main>
     <header class="site-head">
       <span class="brand">
         <svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M4 8.5 14 14l10-5.5" stroke="#3f41a8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="6" width="22" height="16" rx="3" stroke="#3f41a8" stroke-width="1.8"/><path d="M14 14v8" stroke="#c9482f" stroke-width="1.8" stroke-linecap="round"/></svg>
         瞬传
       </span>
-      <span class="stamp">TMP · SHARE</span>
     </header>
 
-    <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="upload" role="tab">上传分享</button>
-      <button class="tab" data-tab="fetch" role="tab">提取文件</button>
-    </div>
-
-    <section id="panel-upload" class="panel active">
-      <div class="drop" id="drop">
-        <span class="drop-icon" aria-hidden="true">
-          <svg viewBox="0 0 48 48" fill="none"><path d="M8 16h32v24a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V16Z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="m8 16 16 11 16-11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 27v16" stroke="#c9482f" stroke-width="2" stroke-linecap="round"/><path d="m19 35 5 5 5-5" stroke="#c9482f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </span>
-        <input type="file" id="file" multiple hidden>
-      </div>
-      <div class="file-info" id="fileInfo" hidden></div>
-      <div class="progress" id="progress" hidden><div class="bar" id="bar"></div></div>
-      <p class="status" id="uploadStatus" aria-live="polite"></p>
-
+    <section aria-label="上传文件">
+      <input type="file" id="file" multiple hidden>
+      <button class="drop" id="drop">
+        <svg viewBox="0 0 140 94" fill="none" aria-hidden="true">
+          <g stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M32 43 70 15l38 28v39H32Z" fill="#d8dcff"/>
+            <g transform="rotate(-10 70 44)">
+              <rect x="45" y="10" width="50" height="60" rx="4" fill="white"/>
+              <path d="M70 46V23m-9 9 9-9 9 9" stroke="var(--coral)" stroke-width="3"/>
+            </g>
+            <path d="M32 43 70 64l38-21v35q0 5-5 5H37q-5 0-5-5Z" fill="#fff"/>
+            <path d="m34 81 29-21m43 21L77 60"/>
+            <path d="M18 38h8m-4-4v8m90-18h10m-5-5v10" stroke="var(--coral)"/>
+          </g>
+        </svg>
+        <strong id="pickLabel">选择文件</strong>
+      </button>
+      <div id="fileInfo" hidden></div>
       <div class="grid">
         <label>上传口令
-          <input type="password" id="uploadKey" maxlength="128" autocomplete="off" spellcheck="false" autocapitalize="off">
-          <span class="field-hint">只有站长和受邀的朋友知道，用来防止陌生人上传</span>
+          <input type="password" id="uploadKey" maxlength="128" autocomplete="off">
         </label>
         <label>有效期
           <select id="expiry">
@@ -49,36 +49,21 @@
           </select>
         </label>
       </div>
-
-      <label class="field">访问密码
-        <input type="text" id="password" maxlength="128" autocomplete="off">
-        <span class="field-hint">可选，给接收方用，留空则下载不需要密码</span>
-      </label>
-
-      <button class="primary" id="uploadBtn">生成分享链接</button>
+      <details>
+        <summary>取件密码</summary>
+        <label><input type="text" id="password" aria-label="取件密码" maxlength="128" autocomplete="off"></label>
+      </details>
+      <button class="primary" id="uploadBtn">分享</button>
+      <div class="progress" id="progress" hidden><div class="bar" id="bar"></div></div>
+      <p class="status" id="uploadStatus" aria-live="polite"></p>
+      <div id="results" aria-live="polite"></div>
     </section>
 
-    <section id="panel-fetch" class="panel">
-      <div class="code-row">
-        <input id="code" maxlength="6" placeholder="分享码" autocomplete="off" spellcheck="false">
-        <button id="queryBtn">查询</button>
-      </div>
-      <p class="status" id="fetchStatus" aria-live="polite"></p>
-      <div class="meta" id="meta" hidden>
-        <div class="meta-name" id="metaName"></div>
-        <div class="field" id="pwBox" hidden>
-          <input type="password" id="fetchPassword" placeholder="输入访问密码">
-        </div>
-        <button class="primary" id="downloadBtn">下载文件</button>
-      </div>
-    </section>
+    <form class="code-row" id="pickup">
+      <input id="code" aria-label="分享码" maxlength="6" placeholder="分享码" pattern="[a-zA-Z0-9]{6}" required autocomplete="off" spellcheck="false">
+      <button>取件</button>
+    </form>
   </main>
-
-  <dialog id="resultDialog" class="result-dialog" aria-label="分享链接">
-    <div id="dialogList"></div>
-    <button class="dialog-close" id="dialogClose">关闭</button>
-  </dialog>
-
   <script src="/app.js"></script>
 </body>
 </html>
